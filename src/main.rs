@@ -232,7 +232,13 @@ fn main() {
     // ));
 
     // ----- Gemstones -----
-    let emerald_mat = Material::new(Vec3::new(0.15, 0.85, 0.35), Vec3::ONE, 64.0);
+    // let emerald_mat = Material::new(Vec3::new(0.15, 0.85, 0.35), Vec3::ONE, 64.0);
+    // Emerald: IOR 1.58, Beer-Lambert absorption attenuates Red (3.2) and Blue (2.6)
+    let emerald_mat = Material::new_gemstone(
+        1.58,
+        Vec3::new(3.2, 0.25, 2.6),
+        128.0,
+    );
     let gem_params = RoundBrilliantParams::ideal_brilliant(0.75);
 
     // Tilt slightly toward the camera so both the crown table and pavilion facets are visible
@@ -240,7 +246,7 @@ fn main() {
     let gem_transform = Mat4::from_scale_rotation_translation(
         Vec3::ONE,
         gem_rot,
-        Vec3::new(0.0, floor_y - gem_params.culet_y() + 0.05, -1.5),
+        Vec3::new(0.0, -0.5 - gem_params.culet_y() + 0.05, -1.5),
     );
     scene.add_shape(Box::new(create_round_brilliant(
         gem_params,
@@ -266,9 +272,14 @@ fn main() {
         aspect,
     );
 
-    println!("Rendering gemstone...");
-    let film = render(&cam, &scene, width, height, background_color);
-    film.save("render_gemstone_noshade.png");
+    println!("Rendering Optical Emerald...");
+    let samples_per_pixel = 4; // Use 1 for quick tests, 16-32 for final hero image
+    let film = render(&cam, &scene, width, height, background_color, samples_per_pixel);
+    film.save("render_emerald_optical_broken.png");
+
+    // println!("Rendering gemstone...");
+    // let film = render(&cam, &scene, width, height, background_color);
+    // film.save("render_gemstone_noshade.png");
 
     // println!("Rendering Earth...");
     // let film = render(&cam, &scene, width, height, background_color);
