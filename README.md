@@ -9,3 +9,7 @@ Ensure Rust (`cargo`) is installed (https://doc.rust-lang.org/cargo/getting-star
 ```bash
 # Render the 4-gemstone hero scene (outputs render_sonic_gemstones_hero.png)
 cargo run --release
+```
+
+## Demo video
+https://drive.google.com/file/d/10mNa-Q-e3y_3BciulKvh5ABGPhZNHQ4e/view?usp=drive_link
