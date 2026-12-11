@@ -18,6 +18,7 @@ cargo run --release
 - material.rs
 - main.rs
 - render.rs
+
 Also, renders are in GemstoneRenders and poster is "Isaac Kim - Final Project Poster.pdf"
 
 ## Demo video
