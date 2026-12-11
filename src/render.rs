@@ -37,7 +37,7 @@ impl Scene {
         let mut closest_t = f32::INFINITY;
         
         for shape in &self.shapes {
-            if let Some(hit) = shape.hit(ray, 0.001, closest_t) {
+            if let Some(hit) = shape.hit(ray, 1e-5, closest_t) {
                 closest_t = hit.t;
                 nearest_hit = Some(hit);
             }
