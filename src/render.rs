@@ -9,7 +9,7 @@ use crate::light::Light;
 use glam::Vec3;
 
 const RAY_EPSILON: f32 = 1e-4;
-const MAX_BOUNCE_DEPTH: u32 = 10;
+const MAX_BOUNCE_DEPTH: u32 = 16;
 
 pub struct Scene {
     pub shapes: Vec<Box<dyn Shape>>,
