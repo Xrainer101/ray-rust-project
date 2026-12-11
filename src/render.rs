@@ -90,12 +90,41 @@ pub fn shade(hit: &HitRecord, scene: &Scene, ray: &Ray) -> Color {
     final_color.clamp(Vec3::ZERO, Vec3::ONE)
 }
 
-/// Studio lighting dome so refractive rays exiting toward the sky pick up realistic softbox light.
-fn studio_environment(dir: Vec3, base_bg: Color) -> Color {
-    let up = dir.normalize().y.clamp(0.0, 1.0);
-    let horizon = Vec3::new(0.22, 0.24, 0.28);
-    let zenith = Vec3::new(0.92, 0.94, 0.98);
-    base_bg + horizon.lerp(zenith, up.powf(0.75))
+/// High-contrast studio environment
+fn studio_environment(dir: Vec3, base_bg: Color, depth: u32) -> Color {
+    let d = dir.normalize();
+
+    // Moody dark-slate studio gradient
+    let up = d.y.clamp(0.0, 1.0);
+    let mut env = base_bg + Vec3::new(0.06, 0.07, 0.09).lerp(Vec3::new(0.24, 0.27, 0.33), up.powf(1.2));
+
+    // Only illuminate bounced/refracted rays
+    if depth > 0 {
+        // Overhead studio softbox strip
+        if d.y > 0.68 && d.x.abs() < 0.48 && d.z.abs() < 0.42 {
+            env += Vec3::splat(1.85);
+        }
+
+        // Upper-right key softbox panel
+        let right_box = Vec3::new(0.65, 0.58, 0.48).normalize();
+        if d.dot(right_box) > 0.91 {
+            env += Vec3::new(2.1, 2.05, 1.95);
+        }
+
+        // Upper-left cool fill strip
+        let left_box = Vec3::new(-0.72, 0.52, 0.45).normalize();
+        if d.dot(left_box) > 0.92 {
+            env += Vec3::new(1.5, 1.65, 1.9);
+        }
+
+        // Back-top rim strip to ignite pavilion total internal reflection
+        let rim_box = Vec3::new(0.0, 0.72, -0.69).normalize();
+        if d.dot(rim_box) > 0.93 {
+            env += Vec3::splat(1.75);
+        }
+    }
+
+    env
 }
 
 pub fn shade_opaque(hit: &HitRecord, scene: &Scene, unit_dir: Vec3) -> Color {
@@ -110,43 +139,81 @@ pub fn shade_opaque(hit: &HitRecord, scene: &Scene, unit_dir: Vec3) -> Color {
         // Offset shadow ray along surface normal to prevent shadow acne
         let shadow_ray = Ray::new(hit.p + hit.normal * RAY_EPSILON, light_dir);
 
-        let mut in_shadow = false;
+        // Compute shadow occlusion; dielectric gemstones transmit colored light (pseudo-caustics)
+        let mut light_filter = Vec3::ONE;
         if let Some(shadow_hit) = scene.nearest_hit(&shadow_ray) {
             if shadow_hit.t < light_distance {
-                in_shadow = true;
+                if shadow_hit.material.is_dielectric {
+                    let body_tint = beer_lambert_absorption(shadow_hit.material.absorption, 0.42);
+                    // Brighter focused core where light enters nearly perpendicular to a facet
+                    let focus = shadow_hit.normal.dot(light_dir).abs().powi(2);
+                    light_filter = body_tint * (0.45 + 0.85 * focus);
+                } else {
+                    light_filter = Vec3::ZERO;
+                }
             }
         }
 
-        final_color += shade_pixel(
-            &hit.material,
-            hit.uv,
-            hit.normal,
-            light_dir,
-            view_dir,
-            light.color,
-            light.intensity,
-            in_shadow,
-        );
+        if light_filter != Vec3::ZERO {
+            final_color += light_filter * shade_pixel(
+                &hit.material,
+                hit.uv,
+                hit.normal,
+                light_dir,
+                view_dir,
+                light.color,
+                light.intensity,
+                false,
+            );
+        }
     }
 
     final_color
 }
 
-pub fn trace_ray(ray: &Ray, scene: &Scene, background: Color, depth: u32) -> Color {
-    if depth >= MAX_BOUNCE_DEPTH {
+pub fn trace_ray(ray: &Ray, scene: &Scene, background: Color, depth: u32, channel: Option<usize>, weight: f32) -> Color {
+    if depth >= MAX_BOUNCE_DEPTH || weight < 0.01 {
         return Vec3::ZERO;
     }
 
     let hit = match scene.nearest_hit(ray) {
         Some(h) => h,
-        None => return studio_environment(ray.get_direction(), background),
+        None => return studio_environment(ray.get_direction(), background, depth),
     };
 
     let unit_dir = ray.get_direction().normalize();
 
     if !hit.material.is_dielectric {
-        return shade_opaque(&hit, scene, unit_dir);
+        let mut color = shade_opaque(&hit, scene, unit_dir);
+
+        // Subtle Fresnel floor reflection so gemstones reflect softly on the studio surface
+        if depth == 0 && hit.material.specular.length_squared() > 0.0 {
+            let cos_v = (-unit_dir).dot(hit.normal).clamp(0.0, 1.0);
+            let f_floor = 0.03 + 0.14 * (1.0 - cos_v).powi(5);
+            let refl_dir = reflect(unit_dir, hit.normal).normalize();
+            let refl_ray = Ray::new(hit.p + hit.normal * RAY_EPSILON, refl_dir);
+            color += f_floor * trace_ray(&refl_ray, scene, background, depth + 1, Some(1), weight * f_floor);
+        }
+
+        return color;
     }
+
+    // Spectral Dispersion Split
+    // Split into Red (0), Green (1), and Blue (2) rays once on the primary dielectric hit
+    if channel.is_none() && hit.material.dispersion > 0.0 {
+        let r = trace_ray(ray, scene, background, depth, Some(0), weight).x;
+        let g = trace_ray(ray, scene, background, depth, Some(1), weight).y;
+        let b = trace_ray(ray, scene, background, depth, Some(2), weight).z;
+        return Vec3::new(r, g, b);
+    }
+
+    // Wavelength-dependent index of refraction: n(red) < n(green) < n(blue)
+    let effective_ior = match channel {
+        Some(0) => hit.material.ior - hit.material.dispersion,
+        Some(1) => hit.material.ior,
+        Some(2) => hit.material.ior + hit.material.dispersion,
+        _ => hit.material.ior,
+    };
 
     // --- Dielectric / Gemstone Shading ---
     // Determine whether the ray is entering from air or hitting a back face from inside
@@ -202,7 +269,7 @@ pub fn trace_ray(ray: &Ray, scene: &Scene, background: Color, depth: u32) -> Col
     let radiance = match snell_refract(unit_dir, outward_normal, eta_ratio) {
         None => {
             // 100% Total Internal Reflection
-            trace_ray(&refl_ray, scene, background, depth + 1)
+            trace_ray(&refl_ray, scene, background, depth + 1, channel, weight)
         }
         Some(refr_dir) => {
             let kr = fresnel_schlick(cos_theta, n1, n2);
@@ -210,15 +277,17 @@ pub fn trace_ray(ray: &Ray, scene: &Scene, background: Color, depth: u32) -> Col
 
             // Refracted ray crosses the interface: offset opposite to outward_normal
             let refr_ray = Ray::new(hit.p - outward_normal * RAY_EPSILON, refr_dir);
+            let refl_weight = weight * kr;
+            let refr_weight = weight * kt;
 
-            let refl_color = if kr > 1e-4 {
-                trace_ray(&refl_ray, scene, background, depth + 1)
+            let refl_color = if refl_weight >= 0.01 {
+                trace_ray(&refl_ray, scene, background, depth + 1, channel, refl_weight)
             } else {
                 Vec3::ZERO
             };
 
-            let refr_color = if kt > 1e-4 {
-                trace_ray(&refr_ray, scene, background, depth + 1)
+            let refr_color = if refr_weight >= 0.01 {
+                trace_ray(&refr_ray, scene, background, depth + 1, channel, refr_weight)
             } else {
                 Vec3::ZERO
             };
@@ -270,7 +339,7 @@ pub fn render(
                 let v = ((height - 1 - y) as f32 + jy) / height as f32;
                 let ray = camera.ray(u, v);
 
-                accum += trace_ray(&ray, scene, background, 0);
+                accum += trace_ray(&ray, scene, background, 0, None, 1.0);
             }
 
             let avg = (accum / spp as f32).clamp(Vec3::ZERO, Vec3::ONE);

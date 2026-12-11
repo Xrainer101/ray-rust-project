@@ -250,7 +250,7 @@ fn main() {
         2.42,
         Vec3::new(2.8, 0.35, 0.12),
         256.0,
-    );
+    ).with_dispersion(0.055);
     let time_params = HexagonalTabletParams::default_time_stone(0.46);
     let time_rot = Quat::from_rotation_y(0.28) * Quat::from_rotation_x(0.75);
     let time_transform = Mat4::from_scale_rotation_translation(
@@ -269,7 +269,7 @@ fn main() {
         1.58,
         Vec3::new(3.2, 0.25, 2.6),
         128.0,
-    );
+    ).with_dispersion(0.042);
     let gem_params = RoundBrilliantParams::ideal_brilliant(0.58);
 
     // Tilt slightly toward the camera so both the crown table and pavilion facets are visible
@@ -290,7 +290,7 @@ fn main() {
         1.77,
         Vec3::new(0.20, 2.8, 0.65),
         192.0,
-    );
+    ).with_dispersion(0.048);
     let ruby_params = PhantomRubyParams::new(0.41);
     let ruby_rot = Quat::from_rotation_y(-0.14) * Quat::from_rotation_x(0.12);
     let ruby_transform = Mat4::from_scale_rotation_translation(
@@ -309,7 +309,7 @@ fn main() {
         1.77,
         Vec3::new(0.15, 1.55, 3.4),
         192.0,
-    );
+    ).with_dispersion(0.048);
     let sol_params = SolEmeraldTabletParams::default_sol_emerald(0.88);
     let sol_rot = Quat::from_rotation_y(-0.28) * Quat::from_rotation_x(0.75);
     let sol_transform = Mat4::from_scale_rotation_translation(
@@ -347,8 +347,8 @@ fn main() {
 
     // let background_color = Vec3::new(0.1, 0.1, 0.1); // Dark gray background
     let background_color = Vec3::ZERO; // Black
-    let width = 1024;
-    let height = 768;
+    let width = 1920;
+    let height = 1080;
     let aspect = width as f32 / height as f32;
 
     // Front view
@@ -366,7 +366,7 @@ fn main() {
     let film = render(&cam, &scene, width, height, background_color, samples_per_pixel);
     let elapsed = start.elapsed();
     film.save("render_sonic_gemstones_hero.png");
-    println!("Saved render_four_gemstones.png in {:.2?}", elapsed);
+    println!("Saved png in {:.2?}", elapsed);
 
     // println!("Rendering gemstone...");
     // let film = render(&cam, &scene, width, height, background_color);

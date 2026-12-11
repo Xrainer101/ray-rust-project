@@ -14,6 +14,8 @@ pub struct Material {
     pub ior: f32,
     /// Beer-Lambert absorption coefficient (sigma) per unit distance for RGB
     pub absorption: Vec3,
+    /// Wavelength IOR spread (delta_n) for chromatic dispersion ("fire")
+    pub dispersion: f32,
 }
 
 impl Material {
@@ -22,6 +24,7 @@ impl Material {
             is_dielectric: false,
             ior: 1.0,
             absorption: Vec3::ZERO,
+            dispersion: 0.0,
         }
     }
 
@@ -30,6 +33,7 @@ impl Material {
             is_dielectric: false,
             ior: 1.0,
             absorption: Vec3::ZERO,
+            dispersion: 0.0,
         }
     }
 
@@ -42,7 +46,13 @@ impl Material {
             is_dielectric: true,
             ior,
             absorption,
+            dispersion: 0.0,
         }
+    }
+
+    pub fn with_dispersion(mut self, dispersion: f32) -> Self {
+        self.dispersion = dispersion;
+        self
     }
 
     pub fn diffuse_at(&self, uv: Vec2) -> Color {
