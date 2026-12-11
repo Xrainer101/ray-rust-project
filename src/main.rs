@@ -23,7 +23,13 @@ use crate::polymesh::{PolyMesh, create_test_pyramid, create_test_sphere};
 use std::f32::consts::FRAC_PI_4; // 45 degrees
 use std::sync::Arc;
 use texture::Texture;
-use crate::gemstone::{RoundBrilliantParams, create_round_brilliant};
+use crate::gemstone::{
+    RoundBrilliantParams, create_round_brilliant,
+    HexagonalTabletParams, create_hexagonal_tablet,
+    SolEmeraldTabletParams, create_sol_emerald_tablet,
+    PhantomRubyParams, create_phantom_ruby,
+};
+use std::time::Instant;
 
 fn main() {
     let mut scene = Scene::new();
@@ -49,8 +55,8 @@ fn main() {
     // let blue_mat = Material::new(Vec3::new(1.0, 0.2, 0.2), Vec3::ONE, 8.0);
     // let yellow_mat = Material::new(Vec3::new(1.0, 0.2, 0.2), Vec3::ONE, 4.0);
     
-    // Matte floor material
-    let floor_mat = Material::new(Vec3::new(0.5, 0.5, 0.5), Vec3::ZERO, 1.0);
+    // // Matte floor material
+    // let floor_mat = Material::new(Vec3::new(0.5, 0.5, 0.5), Vec3::ZERO, 1.0);
 
     // // red sphere
     // let red_transform = Mat4::from_scale_rotation_translation(
@@ -131,6 +137,11 @@ fn main() {
     // scene.add_shape(Box::new(custom_mesh));
 
     // floor plane
+    let floor_mat = Material::new(
+        Vec3::new(0.42, 0.44, 0.48),
+        Vec3::splat(0.15),
+        32.0,
+    );
     let floor_transform = Mat4::from_translation(Vec3::new(0.0, -0.5, 0.0));
     scene.add_shape(Box::new(Plane::new(floor_transform, floor_mat)));
 
@@ -233,20 +244,40 @@ fn main() {
 
     // ----- Gemstones -----
     // let emerald_mat = Material::new(Vec3::new(0.15, 0.85, 0.35), Vec3::ONE, 64.0);
-    // Emerald: IOR 1.58, Beer-Lambert absorption attenuates Red (3.2) and Blue (2.6)
+
+    // -- Time Stone (Far Left: Hexagonal Cut, Cyan, IOR 2.42) --
+    let time_mat = Material::new_gemstone(
+        2.42,
+        Vec3::new(2.8, 0.35, 0.12),
+        256.0,
+    );
+    let time_params = HexagonalTabletParams::default_time_stone(0.46);
+    let time_rot = Quat::from_rotation_y(0.28) * Quat::from_rotation_x(0.75);
+    let time_transform = Mat4::from_scale_rotation_translation(
+        Vec3::ONE,
+        time_rot,
+        Vec3::new(-1.65, 0.0, -1.75),
+    );
+    scene.add_shape(Box::new(create_hexagonal_tablet(
+        time_params,
+        time_transform,
+        time_mat,
+    )));
+
+    // -- Chaos Emerald (Center-Left: Round Brilliant Cut, Green, IOR 1.58) --
     let emerald_mat = Material::new_gemstone(
         1.58,
         Vec3::new(3.2, 0.25, 2.6),
         128.0,
     );
-    let gem_params = RoundBrilliantParams::ideal_brilliant(0.75);
+    let gem_params = RoundBrilliantParams::ideal_brilliant(0.58);
 
     // Tilt slightly toward the camera so both the crown table and pavilion facets are visible
     let gem_rot = Quat::from_rotation_x(0.35) * Quat::from_rotation_y(0.2);
     let gem_transform = Mat4::from_scale_rotation_translation(
         Vec3::ONE,
         gem_rot,
-        Vec3::new(0.0, -0.5 - gem_params.culet_y() + 0.05, -1.5),
+        Vec3::new(-0.5, -0.5 - gem_params.culet_y() + 0.03, -1.5),
     );
     scene.add_shape(Box::new(create_round_brilliant(
         gem_params,
@@ -254,8 +285,65 @@ fn main() {
         emerald_mat,
     )));
 
-    scene.add_light(Light::new(Vec3::new(3.0, 5.0, 3.0), Vec3::ONE, 0.9));
-    scene.add_light(Light::new(Vec3::new(-4.0, 3.0, 2.0), Vec3::ONE, 0.5));
+    // -- Phantom Ruby (Center-Right: Isometric Rhombohedron, Magenta-Pink, IOR 1.77) --
+    let ruby_mat = Material::new_gemstone(
+        1.77,
+        Vec3::new(0.20, 2.8, 0.65),
+        192.0,
+    );
+    let ruby_params = PhantomRubyParams::new(0.41);
+    let ruby_rot = Quat::from_rotation_y(-0.14) * Quat::from_rotation_x(0.12);
+    let ruby_transform = Mat4::from_scale_rotation_translation(
+        Vec3::ONE,
+        ruby_rot,
+        Vec3::new(0.55, 0.0, -1.50),
+    );
+    scene.add_shape(Box::new(create_phantom_ruby(
+        ruby_params,
+        ruby_transform,
+        ruby_mat,
+    )));
+
+    // -- Sol Emerald (Far Right: Rectangular Step-Cut, Fiery Red-Orange, IOR 1.77) --
+    let sol_mat = Material::new_gemstone(
+        1.77,
+        Vec3::new(0.15, 1.55, 3.4),
+        192.0,
+    );
+    let sol_params = SolEmeraldTabletParams::default_sol_emerald(0.88);
+    let sol_rot = Quat::from_rotation_y(-0.28) * Quat::from_rotation_x(0.75);
+    let sol_transform = Mat4::from_scale_rotation_translation(
+        Vec3::ONE,
+        sol_rot,
+        Vec3::new(1.65, 0.0, -1.75),
+    );
+    scene.add_shape(Box::new(create_sol_emerald_tablet(
+        sol_params,
+        sol_transform,
+        sol_mat,
+    )));
+
+    // --- Three Point Lighting ---
+    // Key light (front-right-above)
+    scene.add_light(Light::new(
+        Vec3::new(3.5, 5.5, 3.5),
+        Vec3::ONE,
+        0.95,
+    ));
+    // Fill light (front-left-above)
+    scene.add_light(Light::new(
+        Vec3::new(-4.0, 4.0, 2.5),
+        Vec3::new(0.95, 0.97, 1.0),
+        0.65,
+    ));
+    // Rim light (behind-above)
+    scene.add_light(Light::new(
+        Vec3::new(0.0, 6.0, -4.5),
+        Vec3::ONE,
+        0.55,
+    ));
+    // scene.add_light(Light::new(Vec3::new(3.0, 5.0, 3.0), Vec3::ONE, 0.9));
+    // scene.add_light(Light::new(Vec3::new(-4.0, 3.0, 2.0), Vec3::ONE, 0.5));
 
     // let background_color = Vec3::new(0.1, 0.1, 0.1); // Dark gray background
     let background_color = Vec3::ZERO; // Black
@@ -268,14 +356,17 @@ fn main() {
         Vec3::new(0.0, 0.0, 1.5),
         Vec3::new(0.0, 0.0, -1.5),
         Vec3::Y,
-        60.0,
+        55.0,
         aspect,
     );
 
-    println!("Rendering Optical Emerald...");
-    let samples_per_pixel = 4; // Use 1 for quick tests, 16-32 for final hero image
+    println!("Rendering Sonic Gemstones...");
+    let samples_per_pixel = 24; // Use 1 for quick tests, 16-32 for final hero image
+    let start = Instant::now();
     let film = render(&cam, &scene, width, height, background_color, samples_per_pixel);
-    film.save("render_emerald_optical_broken.png");
+    let elapsed = start.elapsed();
+    film.save("render_sonic_gemstones_hero.png");
+    println!("Saved render_four_gemstones.png in {:.2?}", elapsed);
 
     // println!("Rendering gemstone...");
     // let film = render(&cam, &scene, width, height, background_color);

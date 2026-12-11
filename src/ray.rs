@@ -1,6 +1,6 @@
 use glam::{Mat4, Vec3};
 use std::fmt;
-// use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::FRAC_PI_2;
 
 pub struct Ray {
     origin: Vec3,

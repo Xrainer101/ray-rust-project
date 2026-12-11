@@ -83,13 +83,14 @@ mod tests {
 
     #[test]
     fn test_sphere_hit() {
-        let sphere = Sphere::new(Vec3::new(0.0, 0.0, -5.0), 1.0, Vec3::ONE);
-        let ray_origin = Vec3::ZERO;
-        let ray_dir = Vec3::new(0.0, 0.0, -1.0);
+        let transform = Mat4::from_translation(Vec3::new(0.0, 0.0, -5.0));
+        let mat = Material::new(Vec3::ONE, Vec3::ZERO, 1.0);
+        let sphere = Sphere::new(transform, mat);
+        let ray = Ray::new(Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0));
 
-        let hit = sphere.hit(ray_origin, ray_dir, 0.001, f32::INFINITY);
+        let hit = sphere.hit(&ray, 0.001, f32::INFINITY);
         assert!(hit.is_some());
-        
+
         let h = hit.unwrap();
         assert!((h.t - 4.0).abs() < 1e-5);
     }
