@@ -18,6 +18,7 @@ cargo run --release
 - material.rs
 - main.rs
 - render.rs
+Also, renders are in GemstoneRenders folder
 
 ## Demo video
 https://drive.google.com/file/d/10mNa-Q-e3y_3BciulKvh5ABGPhZNHQ4e/view?usp=drive_link
